@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apple vs Orange</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #2b2b3c;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      padding: 20px;
+    }
+    .game-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    #status {
+      font-size: 28px;
+      font-weight: bold;
+      color: #ffffff;
+      text-align: center;
+      min-height: 36px;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 104px);
+      grid-template-rows: repeat(3, 104px);
+      gap: 10px;
+    }
+    .cell {
+      width: 104px;
+      height: 104px;
+      background-color: #3d3d56;
+      border: none;
+      border-radius: 6px;
+      font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+      font-size: 52px;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .cell:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .cell:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .cell:disabled {
+      cursor: default;
+    }
+    .cell.win {
+      background-color: #ffd93d;
+    }
+    #restart-btn {
+      margin-top: 6px;
+      background-color: #fa6b6b;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 24px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #restart-btn:hover {
+      filter: brightness(1.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div id="status">Your turn (Apple)</div>
+    <div class="board" id="board"></div>
+    <button id="restart-btn" type="button">Restart</button>
+  </div>
+
+  <script>
+    const APPLE = "🍎";
+    const ORANGE = "🍊";
+    const WIN_COLOR = "#ffd93d";
+    const TEXT_COLOR = "#ffffff";
+
+    const winningLines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    let boardState = Array(9).fill("");
+    let player = APPLE;
+    let gameOver = false;
+    let aiTimeout = null;
+
+    const statusEl = document.getElementById("status");
+    const boardEl = document.getElementById("board");
+    const restartBtn = document.getElementById("restart-btn");
+    const cells = [];
+
+    function initBoard() {
+      boardEl.innerHTML = "";
+      cells.length = 0;
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell";
+        btn.addEventListener("click", () => handleClick(i));
+        boardEl.appendChild(btn);
+        cells.push(btn);
+      }
+    }
+
+    function checkWinner() {
+      for (const line of winningLines) {
+        const [a, b, c] = line;
+        if (boardState[a] !== "" && boardState[a] === boardState[b] && boardState[b] === boardState[c]) {
+          return line;
+        }
+      }
+      return null;
+    }
+
+    function isDraw() {
+      return boardState.every((val) => val !== "");
+    }
+
+    function findMove(mark) {
+      for (const line of winningLines) {
+        const marks = line.map((idx) => boardState[idx]);
+        const markCount = marks.filter((m) => m === mark).length;
+        const emptyCount = marks.filter((m) => m === "").length;
+        if (markCount === 2 && emptyCount === 1) {
+          return line[marks.indexOf("")];
+        }
+      }
+      return null;
+    }
+
+    function aiMove() {
+      if (gameOver) return;
+
+      let move = findMove(ORANGE);
+      if (move === null) {
+        move = findMove(APPLE);
+      }
+      if (move === null && boardState[4] === "") {
+        move = 4;
+      }
+      if (move === null) {
+        const emptyBoxes = [];
+        for (let i = 0; i < 9; i++) {
+          if (boardState[i] === "") emptyBoxes.push(i);
+        }
+        if (emptyBoxes.length === 0) return;
+        move = emptyBoxes[Math.floor(Math.random() * emptyBoxes.length)];
+      }
+
+      boardState[move] = ORANGE;
+      cells[move].textContent = ORANGE;
+
+      const winningLine = checkWinner();
+      if (winningLine) {
+        for (const index of winningLine) {
+          cells[index].style.backgroundColor = WIN_COLOR;
+        }
+        statusEl.textContent = "Orange (AI) wins!";
+        statusEl.style.color = WIN_COLOR;
+        gameOver = true;
+      } else if (isDraw()) {
+        statusEl.textContent = "It's a draw!";
+        gameOver = true;
+      } else {
+        player = APPLE;
+        statusEl.textContent = "Your turn (Apple)";
+      }
+    }
+
+    function handleClick(i) {
+      if (boardState[i] !== "" || gameOver || player !== APPLE) return;
+
+      boardState[i] = APPLE;
+      cells[i].textContent = APPLE;
+
+      const winningLine = checkWinner();
+      if (winningLine) {
+        for (const index of winningLine) {
+          cells[index].style.backgroundColor = WIN_COLOR;
+        }
+        statusEl.textContent = "You win! 🎉";
+        statusEl.style.color = WIN_COLOR;
+        gameOver = true;
+      } else if (isDraw()) {
+        statusEl.textContent = "It's a draw!";
+        gameOver = true;
+      } else {
+        player = ORANGE;
+        statusEl.textContent = "AI is thinking...";
+        aiTimeout = setTimeout(aiMove, 600);
+      }
+    }
+
+    function restart() {
+      if (aiTimeout) {
+        clearTimeout(aiTimeout);
+        aiTimeout = null;
+      }
+      boardState = Array(9).fill("");
+      player = APPLE;
+      gameOver = false;
+      statusEl.textContent = "Your turn (Apple)";
+      statusEl.style.color = TEXT_COLOR;
+      for (const cell of cells) {
+        cell.textContent = "";
+        cell.style.backgroundColor = "#3d3d56";
+      }
+    }
+
+    restartBtn.addEventListener("click", restart);
+    initBoard();
+  </script>
+</body>
+</html>
